@@ -32,9 +32,23 @@ jobs:
 
       - name: Build
         working-directory: ${{ env.PROJ }}
+        shell: bash
         run: |
-          if [ -x ./gradlew ]; then ./gradlew assembleDebug --stacktrace
-          else gradle assembleDebug --stacktrace; fi
+          set -o pipefail
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleDebug --console=plain 2>&1 | tee build.log
+          else
+            gradle assembleDebug --console=plain 2>&1 | tee build.log
+          fi
+
+      - name: Show errors
+        if: failure()
+        working-directory: ${{ env.PROJ }}
+        run: |
+          echo "=== ERRORS ==="
+          grep -n -E "^e: |error:|What went wrong|FAILED|Could not|Unresolved|not found" build.log | head -40
+          echo "=== LAST 40 LINES ==="
+          tail -40 build.log
 
       - uses: actions/upload-artifact@v4
         with:
