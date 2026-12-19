@@ -21,7 +21,7 @@ jobs:
       - name: Unzip source
         run: |
           mkdir -p src_out
-          unzip -q FloatingWindow_0_3_0_source.zip -d src_out
+          unzip -q "FloatingWindow_0_3_0_source(1).zip" -d src_out
           find src_out -maxdepth 3 | head -50
 
       - name: Locate project
