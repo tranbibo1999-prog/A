@@ -8,54 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
       - name: Unzip source
         run: |
-          mkdir -p src_out
-          unzip -q "FloatingWindow_0_3_0_source (1).zip" -d src_out
-          find src_out -maxdepth 3 | head -50
+          Z=$(ls FloatingWindow_*.zip | sort -V | tail -1)
+          echo "Using $Z"
+          mkdir -p src_out && unzip -q "$Z" -d src_out
 
       - name: Locate project
         run: |
           f=$(find src_out -name 'settings.gradle*' | head -1)
-          echo "Found: $f"
           echo "PROJ=$(dirname "$f")" >> $GITHUB_ENV
-
-      - name: Fix app/build.gradle.kts
-        run: |
-          cat > "$PROJ/app/build.gradle.kts" <<'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-          android {
-              namespace = "com.example.floatingwindow"
-              compileSdk = 35
-              defaultConfig {
-                  applicationId = "com.example.floatingwindow"
-                  minSdk = 26
-                  targetSdk = 35
-                  versionCode = 3
-                  versionName = "0.3.0"
-              }
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          EOF
 
       - name: Build
         working-directory: ${{ env.PROJ }}
@@ -68,7 +38,7 @@ jobs:
         if: failure()
         working-directory: ${{ env.PROJ }}
         run: |
-          grep -n -E "^e: |error:|What went wrong|FAILED|Could not|Unresolved" build.log | head -40
+          grep -n -E "^e: |What went wrong|FAILED|Could not|Unresolved" build.log | head -40
           tail -40 build.log
 
       - uses: actions/upload-artifact@v4
