@@ -18,14 +18,44 @@ jobs:
 
       - name: Unzip source
         run: |
-          Z=$(ls FloatingWindow_*.zip | sort -V | tail -1)
+          ls -la *.zip
+          Z=$(ls FloatingWindow_*.zip | grep -E '0[._]3' | sort -V | tail -1)
+          [ -z "$Z" ] && Z=$(ls FloatingWindow_*.zip | sort -V | tail -1)
           echo "Using $Z"
           mkdir -p src_out && unzip -q "$Z" -d src_out
+          find src_out -name '*.kt'
 
       - name: Locate project
         run: |
           f=$(find src_out -name 'settings.gradle*' | head -1)
           echo "PROJ=$(dirname "$f")" >> $GITHUB_ENV
+
+      - name: Fix app/build.gradle.kts
+        run: |
+          cat > "$PROJ/app/build.gradle.kts" <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.example.floatingwindow"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.example.floatingwindow"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 3
+                  versionName = "0.3.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
 
       - name: Build
         working-directory: ${{ env.PROJ }}
