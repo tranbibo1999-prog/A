@@ -1,77 +1,51 @@
-name: Build APK
+name: Build Floating Window APK
+
 on:
-  push:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Repo có thể chứa mã nguồn đã giải nén, hoặc chỉ một file FloatingWindow*.zip
+      - name: Prepare source
+        run: |
+          zip=$(ls FloatingWindow*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$zip" ]; then
+            mkdir -p build_src && unzip -q "$zip" -d build_src
+            dir=$(dirname "$(find build_src -name settings.gradle.kts | head -n 1)")
+          else
+            dir=.
+          fi
+          # Ảnh tải lên thư mục images/ của repo được đưa vào ứng dụng
+          if [ -d images ]; then
+            mkdir -p "$dir/app/src/main/assets/images"
+            cp images/* "$dir/app/src/main/assets/images/"
+          fi
+          echo "SRC=$dir" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
-      - name: Unzip source
-        run: |
-          ls -la *.zip
-          Z=$(ls FloatingWindow_*.zip | grep -E '0[._]3' | sort -V | tail -1)
-          [ -z "$Z" ] && Z=$(ls FloatingWindow_*.zip | sort -V | tail -1)
-          echo "Using $Z"
-          mkdir -p src_out && unzip -q "$Z" -d src_out
-          find src_out -name '*.kt'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
-      - name: Locate project
-        run: |
-          f=$(find src_out -name 'settings.gradle*' | head -1)
-          echo "PROJ=$(dirname "$f")" >> $GITHUB_ENV
-
-      - name: Fix app/build.gradle.kts
-        run: |
-          cat > "$PROJ/app/build.gradle.kts" <<'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-          android {
-              namespace = "com.example.floatingwindow"
-              compileSdk = 35
-              defaultConfig {
-                  applicationId = "com.example.floatingwindow"
-                  minSdk = 26
-                  targetSdk = 34
-                  versionCode = 3
-                  versionName = "0.3.0"
-              }
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          EOF
-
-      - name: Build
-        working-directory: ${{ env.PROJ }}
-        shell: bash
-        run: |
-          set -o pipefail
-          gradle assembleDebug --console=plain 2>&1 | tee build.log
-
-      - name: Show errors
-        if: failure()
-        working-directory: ${{ env.PROJ }}
-        run: |
-          grep -n -E "^e: |What went wrong|FAILED|Could not|Unresolved" build.log | head -40
-          tail -40 build.log
+      - name: Build debug APK
+        run: gradle --no-daemon -p "$SRC" :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: ${{ env.PROJ }}/**/build/outputs/apk/debug/*.apk
+          name: FloatingWindow-debug-apk
+          path: ${{ env.SRC }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
