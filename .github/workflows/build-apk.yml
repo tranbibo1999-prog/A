@@ -11,20 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Repo có thể chứa mã nguồn đã giải nén, hoặc chỉ một file FloatingWindow*.zip
+      # Ưu tiên Resources##.zip, rồi FloatingWindow*.zip, cuối cùng là mã đã giải nén
       - name: Prepare source
         run: |
-          zip=$(ls FloatingWindow*.zip 2>/dev/null | sort -V | tail -n 1)
+          zip=$(ls Resources*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$zip" ]; then
+            zip=$(ls FloatingWindow*.zip 2>/dev/null | sort -V | tail -n 1)
+          fi
           if [ -n "$zip" ]; then
+            echo "Dùng file: $zip"
             mkdir -p build_src && unzip -q "$zip" -d build_src
-            dir=$(dirname "$(find build_src -name settings.gradle.kts | head -n 1)")
+            settings=$(find build_src -name settings.gradle.kts | head -n 1)
+            if [ -z "$settings" ]; then
+              echo "::error::Không tìm thấy settings.gradle.kts trong $zip"
+              exit 1
+            fi
+            dir=$(dirname "$settings")
           else
             dir=.
           fi
-          # Ảnh tải lên thư mục images/ của repo được đưa vào ứng dụng
+          # Ảnh trong thư mục images/ của repo được đưa vào ứng dụng
           if [ -d images ]; then
             mkdir -p "$dir/app/src/main/assets/images"
-            cp images/* "$dir/app/src/main/assets/images/"
+            cp -r images/. "$dir/app/src/main/assets/images/"
           fi
           echo "SRC=$dir" >> "$GITHUB_ENV"
 
