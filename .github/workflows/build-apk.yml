@@ -11,16 +11,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Repo có thể chứa mã nguồn đã giải nén, hoặc chỉ một file FloatingWindow*.zip
+      # Tìm mã nguồn: ưu tiên file zip (tên bất kỳ), không có thì dùng mã đã giải nén
       - name: Prepare source
         run: |
-          zip=$(ls FloatingWindow*.zip 2>/dev/null | sort -V | tail -n 1)
+          echo "File trong repo:"; find . -path ./.git -prune -o -type f -print
+          zips() { find . -path ./.git -prune -o -type f -iname "$1" -print; }
+          zip=$(zips 'FloatingWindow*.zip' | awk -F/ '{print $NF "/" $0}' | sort -V | tail -n 1 | cut -d/ -f2-)
+          if [ -z "$zip" ]; then zip=$(zips '*.zip' | sort -V | tail -n 1); fi
+          root=.
           if [ -n "$zip" ]; then
+            echo "Dùng file zip: $zip"
             mkdir -p build_src && unzip -q "$zip" -d build_src
-            dir=$(dirname "$(find build_src -name settings.gradle.kts | head -n 1)")
-          else
-            dir=.
+            root=build_src
           fi
+          settings=$(find "$root" -name settings.gradle.kts | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "::error::Không tìm thấy mã nguồn. Hãy tải file FloatingWindow_..._source.zip lên repo."
+            exit 1
+          fi
+          dir=$(dirname "$settings")
+          echo "Thư mục mã nguồn: $dir"
           # Ảnh tải lên thư mục images/ của repo được đưa vào ứng dụng
           if [ -d images ]; then
             mkdir -p "$dir/app/src/main/assets/images"
